@@ -1,11 +1,37 @@
+import os
+import sys
+from pathlib import Path
 import streamlit as st
+
+# Ensure src/ is importable even if Streamlit Cloud didn't editable-install the package
+SRC_DIR = Path(__file__).resolve().parent / "src"
+if str(SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(SRC_DIR))
+
+# Bridge Streamlit Cloud Secrets into os.environ before importing mega modules
+for secret_key in ("OPENAI_API_KEY", "OPENAI_MODEL", "CREWAI_TRACING_ENABLED"):
+    if secret_key in st.secrets and not os.getenv(secret_key):
+        os.environ[secret_key] = str(st.secrets[secret_key])
+
 from mega.crew import DEFAULT_MODEL, run_query_with_evidence
+from mega.ingest import get_chroma_dir, main as run_ingestion
 
 st.set_page_config(
     page_title="Mega — Dementia & Alzheimer's Multi-Agent RAG",
     page_icon="🧠",
     layout="wide",
 )
+
+
+@st.cache_resource(show_spinner="Indexing 13 Alzheimer's & dementia research PDFs (first-time setup)...")
+def ensure_knowledge_base_ready() -> str:
+    chroma_dir = get_chroma_dir()
+    if not any(chroma_dir.iterdir()):
+        run_ingestion()
+    return str(chroma_dir)
+
+
+ensure_knowledge_base_ready()
 
 st.title("🧠 Alzheimer's & Dementia Research & Education Assistant")
 st.caption(
