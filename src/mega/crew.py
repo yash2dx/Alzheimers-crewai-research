@@ -1,17 +1,25 @@
 import os
+import tempfile
+from pathlib import Path
 from dotenv import load_dotenv
-from crewai import Agent, Crew, LLM, Process, Task
-from mega.tools import retrieve_evidence, search_dementia_knowledge_base
 
 load_dotenv()
 
+# Ensure CrewAI writes internal storage/logs to a writable directory on cloud hosts
+_storage_dir = Path(tempfile.gettempdir()) / "crewai_storage"
+_storage_dir.mkdir(parents=True, exist_ok=True)
+os.environ.setdefault("CREWAI_STORAGE_DIR", str(_storage_dir))
 os.environ.setdefault("CREWAI_TRACING_ENABLED", "false")
+
+from crewai import Agent, Crew, LLM, Process, Task
+from mega.tools import retrieve_evidence, search_dementia_knowledge_base
+
 DEFAULT_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
 
 
 def build_crew() -> Crew:
     if not os.getenv("OPENAI_API_KEY"):
-        raise ValueError("OPENAI_API_KEY missing. Check your .env file.")
+        raise ValueError("OPENAI_API_KEY missing. Check your .env file or Streamlit Secrets.")
 
     llm = LLM(model=f"openai/{DEFAULT_MODEL}", temperature=0.2)
 
