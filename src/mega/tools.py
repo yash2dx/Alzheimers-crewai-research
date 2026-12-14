@@ -1,26 +1,23 @@
 import os
-from pathlib import Path
 from typing import Optional
 from dotenv import load_dotenv
 from langchain_openai import OpenAIEmbeddings
 from langchain_chroma import Chroma
 from crewai.tools import tool
+from mega.ingest import COLLECTION_NAME, get_chroma_dir
 
 load_dotenv()
-
-PROJECT_ROOT = Path("/Users/yashjajoria/Desktop/yash/Mega")
-CHROMA_DIR = PROJECT_ROOT / "data" / "chroma_db"
-COLLECTION_NAME = "dementia_alzheimers_kb"
 
 
 def get_vectorstore() -> Chroma:
     if not os.getenv("OPENAI_API_KEY"):
-        raise ValueError("OPENAI_API_KEY missing. Check your .env file.")
+        raise ValueError("OPENAI_API_KEY missing. Check your .env file or Streamlit Secrets.")
+    chroma_dir = get_chroma_dir()
     embeddings = OpenAIEmbeddings(model="text-embedding-3-small")
     return Chroma(
         collection_name=COLLECTION_NAME,
         embedding_function=embeddings,
-        persist_directory=str(CHROMA_DIR),
+        persist_directory=str(chroma_dir),
     )
 
 
