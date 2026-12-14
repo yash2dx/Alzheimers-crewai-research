@@ -1,4 +1,5 @@
 import os
+import tempfile
 from pathlib import Path
 from dotenv import load_dotenv
 from pypdf import PdfReader
@@ -9,10 +10,26 @@ from langchain_chroma import Chroma
 
 load_dotenv()
 
-PROJECT_ROOT = Path("/Users/yashjajoria/Desktop/yash/Mega")
-DOCS_DIR = PROJECT_ROOT / "data" / "docs"
-CHROMA_DIR = PROJECT_ROOT / "data" / "chroma_db"
+# Dynamically resolve repo root (src/mega/ingest.py -> parents[2] is repo root)
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DOCS_DIR = REPO_ROOT / "data" / "docs"
+LOCAL_CHROMA_DIR = REPO_ROOT / "data" / "chroma_db"
 COLLECTION_NAME = "dementia_alzheimers_kb"
+
+
+def get_chroma_dir() -> Path:
+    """Use local data/chroma_db when writable, otherwise fall back to /tmp on cloud hosts."""
+    try:
+        LOCAL_CHROMA_DIR.mkdir(parents=True, exist_ok=True)
+        probe = LOCAL_CHROMA_DIR / ".write_test"
+        probe.write_text("ok")
+        probe.unlink()
+        return LOCAL_CHROMA_DIR
+    except OSError:
+        cloud_dir = Path(tempfile.gettempdir()) / "mega_chroma_db"
+        cloud_dir.mkdir(parents=True, exist_ok=True)
+        return cloud_dir
+
 
 CLINICAL_PAPERS = {
     "13195_2022_article_1015.pdf",
@@ -67,8 +84,9 @@ def load_pdfs(docs_dir: Path) -> list[Document]:
 
 def main() -> None:
     if not os.getenv("OPENAI_API_KEY"):
-        raise ValueError("OPENAI_API_KEY missing. Check your .env file.")
+        raise ValueError("OPENAI_API_KEY missing. Check your .env file or Streamlit Secrets.")
 
+    chroma_dir = get_chroma_dir()
     pages = load_pdfs(DOCS_DIR)
     if not pages:
         raise ValueError(f"No extractable text found in PDFs under {DOCS_DIR}")
@@ -87,10 +105,10 @@ def main() -> None:
         documents=chunks,
         embedding=embeddings,
         collection_name=COLLECTION_NAME,
-        persist_directory=str(CHROMA_DIR),
+        persist_directory=str(chroma_dir),
     )
     print(
-        f"[INDEXED] Stored {len(chunks)} chunks in {CHROMA_DIR} "
+        f"[INDEXED] Stored {len(chunks)} chunks in {chroma_dir} "
         f"(collection='{COLLECTION_NAME}')."
     )
 
